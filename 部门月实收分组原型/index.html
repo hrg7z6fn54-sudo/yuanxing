@@ -80,7 +80,7 @@ function exportBook(rs,multi,exportName){
  const totals=sum(rs);
  const summary=append('汇总明细',[head,...rs.map(r=>[...(multi?[r.name]:[]),r.group,`${appliedDateStart} 至 ${appliedDateEnd}`,r.values[5],netSettlement(r.bills),0,0,r.values[7]]),...(multi?[['合计','','',totals[5],(cents(totals[7])-cents(totals[6]))/100,0,0,totals[7]]]:[])],true);
  const col=XLSX.utils.encode_col;
- const tables=kinds.map(k=>{const data=entries(rs,k,multi);append(k,data);return data});
+ const tables=kinds.map(k=>{const data=entries(rs,k,multi),ws=append(k,data),header=data[0],amount=col(header.indexOf(k==='退款'?'本期退款金额':'账单金额')),rate=col(header.indexOf('实际结算服务费比例')),settlement=col(header.indexOf('结算额'));data.slice(1).forEach((_,i)=>{const line=i+2;ws[settlement+line].f=`ROUND(${amount}${line}*${rate}${line}*0.75,2)`});return data});
  rs.forEach((r,i)=>{
   const line=i+2,offset=multi?1:0;
   function net(field){
