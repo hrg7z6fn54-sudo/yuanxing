@@ -58,10 +58,11 @@ function exportSelection(zones,title){
 }
 const month='2026-12', kinds=Object.keys(fields);
 function entries(rs,k,multi){
- const header=[...(multi?['战区/部门']:[]),...fields[k],'结算额'];
+ const oneZone=new Set(rs.map(r=>r.group)).size===1;
+ const header=[...(multi?[oneZone?'部门':'战区/部门']:[]),...fields[k],'结算额'];
  const data=rs.flatMap(r=>r.bills.filter(b=>b.kind===k).map(b=>{
   const record={'战区/部门':r.name,订单编号:'ORD-'+b.id,账单编号:b.id,订单客户来源:'线下推广',账单类型:k,账单标题:k+'账单',账单金额:b.amount||b.refund,退款金额:0,累计退款金额:b.refund,本期退款金额:b.refund,本期退款时间:month+'-12',实际结算服务费比例:b.rate,原始结算服务费比例:b.rate,账单状态:'已支付',平台类型名称:'雕马快租',结算额:b.settlement/100,下单时间:month+'-01',订单类型名称:'租赁',商品名称:'演示商品',店铺名称:'演示店铺',支付租金:b.amount,退款租金:b.refund,'202607前订单':'否'};
-  return header.map(h=>record[h]??null)
+  return header.map(h=>h==='部门'?r.name.split('/').pop():record[h]??null)
  }));
  return [header,...data]
 }
@@ -90,7 +91,7 @@ function exportBook(rs,multi,exportName){
     const c=col(headers.indexOf(field==='结算额'?field:j===2?'本期退款金额':'账单金额'));
     const range="'"+kinds[j]+"'!";
     const last=data.length+1;
-    return (j===0?'':j===1?'+':'-')+(multi?`SUMIF(${range}A2:A${last},"${r.name}",${range}${c}2:${c}${last})`:`SUM(${range}${c}2:${c}${last})`)
+    return (j===0?'':j===1?'+':'-')+(multi?`SUMIF(${range}A2:A${last},"${oneZone?r.name.split('/').pop():r.name}",${range}${c}2:${c}${last})`:`SUM(${range}${c}2:${c}${last})`)
    }).join('')+',2)'
   }
   summary[col(offset+1)+line].f=net('账单金额');
@@ -222,7 +223,7 @@ table{width:100%;border:1px solid #dae7dd;border-spacing:0;border-radius:7px;ove
 &lt;h3&gt;顶部「导出」&lt;/h3&gt;&lt;p&gt;导出查询范围内全部大区和战区，不受分页和展开状态限制。保留原报表的数据字段。&lt;/p&gt;
 &lt;h3&gt;行内「导出明细」&lt;/h3&gt;&lt;p&gt;大区导出选中范围内的下属战区，战区导出其下属小组。工作簿依次为新增的「汇总明细」及原有「首期」「非首期」「退款」。后三张表沿用原报表数据，新增字段的取值规则如下。&lt;/p&gt;
 &lt;table&gt;&lt;tr&gt;&lt;th&gt;新增字段&lt;/th&gt;&lt;th&gt;取值与展示&lt;/th&gt;&lt;/tr&gt;
-&lt;tr&gt;&lt;td&gt;战区/部门&lt;/td&gt;&lt;td&gt;按企微路径取值，用完整战区/部门路径与汇总行匹配，避免跨战区同名误加。&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;战区/部门&lt;/td&gt;&lt;td&gt;同一战区导出时，首期、非首期、退款三张表均以「部门」为列名，仅展示企微组名，如一组、雏鹰组。跨战区导出时使用完整战区/部门路径，避免同名误加。&lt;/td&gt;&lt;/tr&gt;
 
 &lt;tr&gt;&lt;td&gt;结算额&lt;/td&gt;&lt;td&gt;写入逐笔公式及结果，保留两位小数。租赁首期和非首期取账单金额，退款取本期退款金额，买断取该笔货款。&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
 &lt;h3&gt;导出文件命名&lt;/h3&gt;
@@ -241,7 +242,7 @@ table{width:100%;border:1px solid #dae7dd;border-spacing:0;border-radius:7px;ove
 &lt;table&gt;&lt;tr&gt;&lt;th&gt;字段&lt;/th&gt;&lt;th&gt;来源与计算&lt;/th&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;账单支付时间&lt;/td&gt;&lt;td&gt;取最后一次查询生效的起止日期，文件名同步使用该区间。&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;实收回款&lt;/td&gt;&lt;td&gt;按部门汇总首期账单金额 + 非首期账单金额 − 本期退款金额。&lt;/td&gt;&lt;/tr&gt;
-&lt;tr&gt;&lt;td&gt;结算佣金&lt;/td&gt;&lt;td&gt;按部门分别汇总三张表的结算额，首期 + 非首期 − 退款。可用 SUMIF 按完整战区/部门匹配。单战区显示简称时仍用完整路径匹配。&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;结算佣金&lt;/td&gt;&lt;td&gt;按部门分别汇总三张表的结算额，首期 + 非首期 − 退款。可用 SUMIF 匹配部门。同战区工作簿按组名匹配，跨战区工作簿按完整战区/部门路径匹配。&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;补贴&lt;/td&gt;&lt;td&gt;财务填写总部新人补贴、供应链奖励等加项的合计，默认 0.00。&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;其他&lt;/td&gt;&lt;td&gt;财务填写调整净额。风控催收提成、代垫城市经理费用等扣款填负数，默认 0.00。&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;合计应结算&lt;/td&gt;&lt;td&gt;每行 = ROUND(结算佣金 + 补贴 + 其他, 2)。末行对各金额列分别求和。Excel 手填调整仅影响该工作簿，不回写列表。&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;

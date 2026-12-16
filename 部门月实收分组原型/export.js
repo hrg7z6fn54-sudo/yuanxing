@@ -5,10 +5,11 @@ function exportSelection(zones,title){
 }
 const month='2026-12', kinds=Object.keys(fields);
 function entries(rs,k,multi){
- const header=[...(multi?['战区/部门']:[]),...fields[k],'结算额'];
+ const oneZone=new Set(rs.map(r=>r.group)).size===1;
+ const header=[...(multi?[oneZone?'部门':'战区/部门']:[]),...fields[k],'结算额'];
  const data=rs.flatMap(r=>r.bills.filter(b=>b.kind===k).map(b=>{
   const record={'战区/部门':r.name,订单编号:'ORD-'+b.id,账单编号:b.id,订单客户来源:'线下推广',账单类型:k,账单标题:k+'账单',账单金额:b.amount||b.refund,退款金额:0,累计退款金额:b.refund,本期退款金额:b.refund,本期退款时间:month+'-12',实际结算服务费比例:b.rate,原始结算服务费比例:b.rate,账单状态:'已支付',平台类型名称:'雕马快租',结算额:b.settlement/100,下单时间:month+'-01',订单类型名称:'租赁',商品名称:'演示商品',店铺名称:'演示店铺',支付租金:b.amount,退款租金:b.refund,'202607前订单':'否'};
-  return header.map(h=>record[h]??null)
+  return header.map(h=>h==='部门'?r.name.split('/').pop():record[h]??null)
  }));
  return [header,...data]
 }
@@ -37,7 +38,7 @@ function exportBook(rs,multi,exportName){
     const c=col(headers.indexOf(field==='结算额'?field:j===2?'本期退款金额':'账单金额'));
     const range="'"+kinds[j]+"'!";
     const last=data.length+1;
-    return (j===0?'':j===1?'+':'-')+(multi?`SUMIF(${range}A2:A${last},"${r.name}",${range}${c}2:${c}${last})`:`SUM(${range}${c}2:${c}${last})`)
+    return (j===0?'':j===1?'+':'-')+(multi?`SUMIF(${range}A2:A${last},"${oneZone?r.name.split('/').pop():r.name}",${range}${c}2:${c}${last})`:`SUM(${range}${c}2:${c}${last})`)
    }).join('')+',2)'
   }
   summary[col(offset+1)+line].f=net('账单金额');
