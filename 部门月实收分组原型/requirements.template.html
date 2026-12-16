@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>城市合伙人结算列表需求文档</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f4;color:#273e32;font:14px/1.85 system-ui,"PingFang SC",sans-serif}
+main{max-width:1220px;margin:auto;padding:30px 18px;display:grid;grid-template-columns:238px minmax(0,1fr);gap:24px;align-items:start}
+nav,article{background:white;border:1px solid #dce7df;border-radius:12px}nav{position:sticky;top:16px;padding:16px;max-height:92vh;overflow:auto}nav div{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}button{border:1px solid #dce7df;background:white;border-radius:5px;color:#466754;font-size:21px;width:30px;cursor:pointer}a{display:block;padding:6px 5px;text-decoration:none;color:#395345;border-radius:5px}a:hover,a.active{background:#ecf7f0;color:#058746}main.fold{grid-template-columns:64px minmax(0,1fr)}.fold nav :is(b,a){display:none}.fold nav div{margin:0}
+article{padding:36px clamp(22px,4vw,54px);min-width:0}h1,h2,h3{line-height:1.45}h1{font-size:27px;margin:10px 0 4px}small{color:#069449;font-weight:700;font-size:13px}header{color:#617a6a}p{margin:6px 0 14px}h2{margin:38px 0 16px;border-bottom:1px solid #deebe2;padding-bottom:12px;font-size:20px;scroll-margin:20px}h2 span{color:#0a9a50;margin-right:12px}h3{font-size:15px;margin:20px 0 5px}.box,pre{padding:15px 18px;border-radius:8px;background:#f0f7f2;margin:15px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.8 monospace}.warn{background:#fff7e7;color:#77521e}
+table{width:100%;border:1px solid #dae7dd;border-spacing:0;border-radius:7px;overflow:hidden;font-size:13px;margin:14px 0}th,td{text-align:left;vertical-align:top;padding:9px 10px}th{background:#ecf4ee}td{border-top:1px solid #e3ece5}td:first-child{font-weight:600;min-width:78px}summary{color:#068347;cursor:pointer;font-weight:600}img{max-width:100%;display:block;margin:16px auto}details{margin-top:12px}
+@media(max-width:720px){main,main.fold{display:block;padding:10px}nav{position:static;margin-bottom:12px;padding:10px}article{padding:18px}h1{font-size:22px}th,td{padding:6px}td:first-child{min-width:54px}.fold nav b{display:block}}
+@media print{nav{display:none}main{display:block;padding:0}article{border:none;padding:0}tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+<main><nav><div><b>文档目录</b><button aria-label="收起目录" aria-expanded="true">‹</button></div></nav>
+<article><small>产品需求文档</small><h1>城市合伙人结算列表需求文档</h1><header>销售业绩统计　｜　财务结算　｜　线下推广</header>
+<div class="box">财务需要按城市合伙人核算外部销售团队的佣金。现有报表按部门记录回款和退款，财务还需手工匹配战区、逐笔计算佣金并汇总。本次让财务能从大区总额追溯到部门和账单，直接核对每笔结算依据。</div>
+<h2>业务范围与数据来源</h2>
+<h3>菜单与统计对象</h3><p>在「销售业绩统计 → 城市经理销售提成列表」下方新增「城市合伙人结算列表」。仅统计企微「雕马快租 → 营销中心 → 铁军战队」下参与城市合伙人结算的销售团队。内部团队及范围外订单不参与。郑州战区、广州战区、合肥战区、长沙战区、成都战区、武汉战区、杭州战区为自营城市，七个战区及其全部下属部门均不参与城市合伙人结算。</p>
+<h3>列表与导出共用同一批明细</h3><p>复用 CRM「部门月实收业绩统计」的查询口径及首期、非首期、退款明细。按最后一次查询生效的账单支付时间、推广渠道、应用类型和部门取数。用订单编号关联归属销售，用账单和退款流水识别各笔收支。保留原字段和实际结算服务费比例，仅新增组织归类和结算计算。</p>
+<p>账单支付时间决定统计范围。下单时间仅用于识别结算规则。退款沿用原报表的本期退款记录，不以累计退款重复冲减。</p>
+<h2>企微归属与统计层级</h2>
+<p>由订单归属销售找到其企微小组，再沿部门父级找到战区和大区。使用部门 ID 关联，名称用于展示。例如，归属西安战区一组的订单计入西安战区，再汇入郑州大区。不可根据城市字样、客户地址或门店所在地推断归属。</p>
+<table><thead><tr><th>一级大区</th><th>二级战区（按企微顺序）</th></tr></thead><tbody id="org"></tbody></table>
+<p>每条收款或退款流水只归入一条组织路径。同名小组分开统计。同一订单有多期账单时分别计算。无法唯一定位、别名未确认的记录归入「待确认归属」，单列核对，不提前并入大区。</p>
+<h3>自营城市排除规则</h3><p>以上七个自营战区按企微战区 ID 配置排除，覆盖其所有下属小组。查询取数时先排除对应销售归属的收款、退款及结算额，再汇总战区和大区。所属部门选择器不提供这些战区，页面、大区汇总、筛选总计、列表导出和三张账单明细均不包含其数据。只排除对应战区，所属大区内其他非自营战区继续参与结算。</p><h2>汇总计算口径</h2>
+<p>查询后仅统计选中范围。战区金额为所属小组的首期结算额之和加非首期结算额之和，再减退款结算额之和。大区合计只加所属战区，筛选总计只累加一次。</p>
+<h2>结算细则与规则配置</h2>
+<p>依据《雕马城市合伙人结算表细则及方案》（2026-11-25）及其引用的协议第 5.3 条，甲方直接引进客户按平台实收佣金的 75% 分佣，乙方享有 25%。线下推广按下表从上到下判断，每笔款项只匹配一条规则。买断货款单独计算，租赁账单沿用原明细的实际结算服务费比例。</p>
+<details open><summary>查看财务结算细则原图</summary><img src="__RULE_IMAGE__" alt="雕马城市合伙人结算表细则及方案原件"></details>
+<table><tr><th>规则</th><th>命中条件</th><th>计算方式</th></tr>
+<tr><td>买断 5%</td><td>本笔款项为买断货款，按固定货款金额一次计算。</td><td>服务费为货款的 5%，平台留取货款的 2%，合伙人得货款的 3%。</td></tr>
+<tr><td>20%</td><td>租赁订单属于细则原图列明的两家特殊商家之一，按系统已有商家 ID 识别。商品、下单时间和支付方式均不影响此项。</td><td>基准 t = 0.20</td></tr>
+<tr><td>20%</td><td>其他商家的非手机订单，下单时间早于 2026 年 7 月 1 日。</td><td>基准 t = 0.20</td></tr>
+<tr><td>24%</td><td>其余手机订单（不限下单时间）或自 2026 年 7 月 1 日起下单的非手机订单，支付方式为「租赁大订单签约授权」。</td><td>基准 t = 0.24</td></tr>
+<tr><td>25%</td><td>与上一行相同的订单范围，支付方式为「租赁大订单签约授权」以外的方式。</td><td>基准 t = 0.25</td></tr></table>
+<h2>逐笔公式与对账示例</h2>
+<p>买断结算额 = 买断货款 × 3%。例如货款 1,000 元，服务费 50 元，平台留取 20 元，合伙人得 30 元。</p><p>租赁账单中，A 为首期或非首期的账单金额，退款使用正数的本期退款金额。r 为实际结算服务费比例，t 为命中的基准比例。百分比按小数参与运算。基准以内按实际费率分成 75%，只有超过基准的部分才按 100% 计给合伙人。</p>
+<table><tr><th>实际比例</th><th>逐笔结算额（元）</th><th>A = 1,000，t = 20%</th></tr>
+<tr><td>r ＜ t</td><td>A × r × 75%</td><td>18% → 135.00</td></tr>
+<tr><td>r ＝ t</td><td>A × t × 75%</td><td>20% → 150.00</td></tr>
+<tr><td>r ＞ t</td><td>A × t × 75% + A × (r − t)</td><td>23% → 150 + 30 = 180.00</td></tr>
+</table>
+<h3>Excel 公式配置</h3>
+<p>按每笔订单匹配基准，再写入公式。假设第 6 行金额在 AO6，实际比例在 AU6，基准为 20%。24% 和 25% 分别将公式中两处 20% 同步替换。第二条公式用于买断，AO6 引用该笔买断货款。</p>
+<pre>=ROUND(AO6*(MIN(AU6,20%)*75%+MAX(AU6-20%,0)),2)
+
+=ROUND(AO6*(5%-2%),2)</pre>
+<p>按各表字段名定位金额和比例列，示例列号不能写死。每笔四舍五入到分后再求和。退款表显示正数，在汇总时仅扣一次。页面与 Excel 采用相同规则，选中「结算额」可在公式栏查看引用。</p>
+<h3>为什么超出基准的部分要单独算</h3>
+<p>假设一笔租赁账单金额为 1,000 元，命中 20% 的基准规则，实际结算服务费比例为 23%。合伙人应得金额分两部分计算。</p>
+<table><tr><th>计算步骤</th><th>计算过程</th><th>合伙人所得</th></tr>
+<tr><td>基准以内的 20%</td><td>1,000 × 20% × 75%</td><td>150.00 元</td></tr>
+<tr><td>超出的 3%</td><td>1,000 × (23% − 20%)，这部分全部给合伙人</td><td>30.00 元</td></tr>
+<tr><td>本笔结算额</td><td>150 + 30</td><td>180.00 元</td></tr></table>
+<p>如果把全部 23% 都乘以 75%，只能得到 1,000 × 23% × 75% = 172.50 元。超出的 3% 也被扣掉了 25%，因此少算 7.50 元。</p>
+<div class="box"><b>当前原型的计算范围</b>　演示导出目前统一使用金额 × 实际比例 × 75%。正式开发需按上面的分步算法处理超基准账单，本例应得到 180.00 元。</div>
+<h3>买断货款单独计算</h3>
+<p>假设买断货款为 1,000 元，按固定 5% 计算服务费，共 50 元。其中平台留取货款的 2%，即 20 元，剩余 30 元给合伙人。因此买断结算额直接按 1,000 × 3% = 30.00 元计算，不再乘以 75%。正式开发需为买断货款配置此独立公式。</p>
+<h2>列表导出与账单明细增量</h2>
+<h3>顶部「导出」</h3><p>导出查询范围内全部大区和战区，不受分页和展开状态限制。保留原报表的数据字段。</p>
+<h3>行内「导出明细」</h3><p>大区导出选中范围内的下属战区，战区导出其下属小组。工作簿依次为新增的「汇总明细」及原有「首期」「非首期」「退款」。后三张表沿用原报表数据，新增字段的取值规则如下。</p>
+<table><tr><th>新增字段</th><th>取值与展示</th></tr>
+<tr><td>战区/部门</td><td>按企微路径取值，用完整战区/部门路径与汇总行匹配，避免跨战区同名误加。</td></tr>
+
+<tr><td>结算额</td><td>写入逐笔公式及结果，保留两位小数。租赁首期和非首期取账单金额，退款取本期退款金额，买断取该笔货款。</td></tr></table>
+<h3>导出文件命名</h3>
+<p>统一使用 .xlsx 格式，起止日期取最后一次查询生效的账单支付时间，格式为 YYYY-MM-DD。文件名中的组织名称取本次导出的实际大区或战区名称。</p>
+<table><tr><th>导出入口</th><th>命名规则</th><th>示例</th></tr>
+<tr><td>顶部导出</td><td>城市合伙人结算列表_开始日期至结束日期.xlsx</td><td>城市合伙人结算列表_2026-11-15至2026-12-15.xlsx</td></tr>
+<tr><td>大区导出明细</td><td>大区名称_城市合伙人结算明细_开始日期至结束日期.xlsx</td><td>郑州大区_城市合伙人结算明细_2026-11-15至2026-12-15.xlsx</td></tr>
+<tr><td>战区导出明细</td><td>战区名称_城市合伙人结算明细_开始日期至结束日期.xlsx</td><td>西安战区_城市合伙人结算明细_2026-11-15至2026-12-15.xlsx</td></tr></table>
+<p>顶部导出工作表命名为「城市合伙人结算列表」。明细工作簿的四张工作表依次命名为「汇总明细」「首期」「非首期」「退款」。</p>
+<h2>汇总明细与验收</h2>
+<p>按三级部门汇总，并计算导出范围内的合计。以下层级省略规则按实际导出范围判断。</p>
+<table><tr><th>导出范围</th><th>部门列</th><th>城市 / 分组</th></tr>
+<tr><td>单战区</td><td>列名「部门」，显示一组、雏鹰组等</td><td>隐藏</td></tr>
+<tr><td>同大区多战区</td><td>战区/部门，如西安战区/一组</td><td>隐藏</td></tr>
+<tr><td>跨大区时</td><td>战区/部门</td><td>显示郑州大区/西安战区等完整路径</td></tr></table>
+<table><tr><th>字段</th><th>来源与计算</th></tr>
+<tr><td>账单支付时间</td><td>取最后一次查询生效的起止日期，文件名同步使用该区间。</td></tr>
+<tr><td>实收回款</td><td>按部门汇总首期账单金额 + 非首期账单金额 − 本期退款金额。</td></tr>
+<tr><td>结算佣金</td><td>按部门分别汇总三张表的结算额，首期 + 非首期 − 退款。可用 SUMIF 按完整战区/部门匹配。单战区显示简称时仍用完整路径匹配。</td></tr>
+<tr><td>补贴</td><td>财务填写总部新人补贴、供应链奖励等加项的合计，默认 0.00。</td></tr>
+<tr><td>其他</td><td>财务填写调整净额。风控催收提成、代垫城市经理费用等扣款填负数，默认 0.00。</td></tr>
+<tr><td>合计应结算</td><td>每行 = ROUND(结算佣金 + 补贴 + 其他, 2)。末行对各金额列分别求和。Excel 手填调整仅影响该工作簿，不回写列表。</td></tr></table>
+<div class="box"><b>验收示例</b>　某组首期结算额 150 元、非首期 180 元、退款 30 元，列表对应的净佣金为 300 元。导出后填补贴 50 元、其他 −20 元，合计应结算变为 330 元。未填调整时，汇总明细合计应与相同筛选范围的列表金额一致。</div>
+</article></main>
+<script>
+const org=__ORG_DATA__;
+document.querySelector('#org').innerHTML=Object.entries(org).map(([area,zones])=>'<tr><td>'+area+'</td><td>'+zones.split(' ').map(z=>z+'战区').join('、')+'</td></tr>').join('');
+const nav=document.querySelector('nav'),toggle=nav.querySelector('button'),heads=[...document.querySelectorAll('h2')];
+const links=heads.map((h,i)=>{const n=String(i+1).padStart(2,'0'),a=document.createElement('a');a.textContent=n+' '+h.textContent;h.id='part'+n;h.innerHTML='<span>'+n+'</span>'+h.textContent;a.href='#'+h.id;a.onclick=e=>{e.preventDefault();h.scrollIntoView();update()};nav.append(a);return a});
+function update(){let i=scrollY+innerHeight>=document.documentElement.scrollHeight-2?heads.length-1:Math.max(0,heads.filter(h=>h.getBoundingClientRect().top<65).length-1);links.forEach((a,j)=>a.classList.toggle('active',i===j))}
+toggle.onclick=()=>{const folded=document.querySelector('main').classList.toggle('fold');toggle.textContent=folded?'›':'‹';toggle.setAttribute('aria-expanded',!folded);toggle.setAttribute('aria-label',folded?'展开目录':'收起目录');update()};
+addEventListener('scroll',update);update()
+</script></html>

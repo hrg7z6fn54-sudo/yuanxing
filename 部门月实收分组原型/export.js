@@ -5,9 +5,9 @@ function exportSelection(zones,title){
 }
 const month='2026-12', kinds=Object.keys(fields);
 function entries(rs,k,multi){
- const header=[...(multi?['战区/部门']:[]),'账单支付时间范围',...fields[k],'结算额'];
+ const header=[...(multi?['战区/部门']:[]),...fields[k],'结算额'];
  const data=rs.flatMap(r=>r.bills.filter(b=>b.kind===k).map(b=>{
-  const record={'账单支付时间范围':`${appliedDateStart} 至 ${appliedDateEnd}`,'战区/部门':r.name,订单编号:'ORD-'+b.id,账单编号:b.id,订单客户来源:'线下推广',账单类型:k,账单标题:k+'账单',账单金额:b.amount||b.refund,退款金额:0,累计退款金额:b.refund,本期退款金额:b.refund,本期退款时间:month+'-12',实际结算服务费比例:b.rate,原始结算服务费比例:b.rate,账单状态:'已支付',平台类型名称:'雕马快租',结算额:b.settlement/100,下单时间:month+'-01',订单类型名称:'租赁',商品名称:'演示商品',店铺名称:'演示店铺',支付租金:b.amount,退款租金:b.refund,'202607前订单':'否'};
+  const record={'战区/部门':r.name,订单编号:'ORD-'+b.id,账单编号:b.id,订单客户来源:'线下推广',账单类型:k,账单标题:k+'账单',账单金额:b.amount||b.refund,退款金额:0,累计退款金额:b.refund,本期退款金额:b.refund,本期退款时间:month+'-12',实际结算服务费比例:b.rate,原始结算服务费比例:b.rate,账单状态:'已支付',平台类型名称:'雕马快租',结算额:b.settlement/100,下单时间:month+'-01',订单类型名称:'租赁',商品名称:'演示商品',店铺名称:'演示店铺',支付租金:b.amount,退款租金:b.refund,'202607前订单':'否'};
   return header.map(h=>record[h]??null)
  }));
  return [header,...data]
@@ -24,27 +24,28 @@ function exportBook(rs,multi,exportName){
   }));
   XLSX.utils.book_append_sheet(wb,ws,k);return ws
  }
- const head=[...(multi?['战区/部门']:[]),'城市 / 分组','账单支付时间','实收回款','结算佣金','补贴','其他','合计应结算'];
+ const oneZone=new Set(rs.map(r=>r.group)).size===1, oneArea=new Set(rs.map(r=>r.area)).size===1;
+ const head=[...(multi?[oneZone?'部门':'战区/部门']:[]),...(!oneArea?['城市 / 分组']:[]),'账单支付时间','实收回款','结算佣金','补贴','其他','合计应结算'];
  const totals=sum(rs);
- const summary=append('汇总明细',[head,...rs.map(r=>[...(multi?[r.name]:[]),r.group,`${appliedDateStart} 至 ${appliedDateEnd}`,r.values[5],netSettlement(r.bills),0,0,r.values[7]]),...(multi?[['合计','','',totals[5],(cents(totals[7])-cents(totals[6]))/100,0,0,totals[7]]]:[])],true);
+ const summary=append('汇总明细',[head,...rs.map(r=>[...(multi?[oneZone?r.name.split('/').pop():r.name]:[]),...(!oneArea?[r.group]:[]),`${appliedDateStart} 至 ${appliedDateEnd}`,r.values[5],netSettlement(r.bills),0,0,r.values[7]]),...(multi?[[...(multi?['合计']:[]),...(!oneArea?['']:[]),'',totals[5],(cents(totals[7])-cents(totals[6]))/100,0,0,totals[7]]]:[])],true);
  const col=XLSX.utils.encode_col;
  const tables=kinds.map(k=>{const data=entries(rs,k,multi),ws=append(k,data),header=data[0],amount=col(header.indexOf(k==='退款'?'本期退款金额':'账单金额')),rate=col(header.indexOf('实际结算服务费比例')),settlement=col(header.indexOf('结算额'));data.slice(1).forEach((_,i)=>{const line=i+2;ws[settlement+line].f=`ROUND(${amount}${line}*${rate}${line}*0.75,2)`});return data});
  rs.forEach((r,i)=>{
-  const line=i+2,offset=multi?1:0;
+  const line=i+2,offset=(multi?1:0)+(!oneArea?1:0);
   function net(field){
    return 'ROUND('+tables.map(([headers,...data],j)=>{
     const c=col(headers.indexOf(field==='结算额'?field:j===2?'本期退款金额':'账单金额'));
     const range="'"+kinds[j]+"'!";
     const last=data.length+1;
-    return (j===0?'':j===1?'+':'-')+(multi?`SUMIF(${range}A2:A${last},A${line},${range}${c}2:${c}${last})`:`SUM(${range}${c}2:${c}${last})`)
+    return (j===0?'':j===1?'+':'-')+(multi?`SUMIF(${range}A2:A${last},"${r.name}",${range}${c}2:${c}${last})`:`SUM(${range}${c}2:${c}${last})`)
    }).join('')+',2)'
   }
-  summary[col(offset+2)+line].f=net('账单金额');
-  summary[col(offset+3)+line].f=net('结算额');
-  summary[col(offset+6)+line].f=`ROUND(${col(offset+3)}${line}+${col(offset+4)}${line}+${col(offset+5)}${line},2)`
+  summary[col(offset+1)+line].f=net('账单金额');
+  summary[col(offset+2)+line].f=net('结算额');
+  summary[col(offset+5)+line].f=`ROUND(${col(offset+2)}${line}+${col(offset+3)}${line}+${col(offset+4)}${line},2)`
  });
- if(multi)for(const c of 'DEFGH')summary[c+(rs.length+2)].f=`ROUND(SUM(${c}2:${c}${rs.length+1}),2)`;
- XLSX.writeFile(wb,name+'部门绩效统计列表明细_'+appliedDateStart+'至'+appliedDateEnd+'_演示.xlsx',{compression:true})
+ if(multi)for(const c of head.slice(-5).map((_,i)=>col(head.length-5+i)))summary[c+(rs.length+2)].f=`ROUND(SUM(${c}2:${c}${rs.length+1}),2)`;
+ XLSX.writeFile(wb,name+'_城市合伙人结算明细_'+appliedDateStart+'至'+appliedDateEnd+'.xlsx',{compression:true})
 }
 function viewBills(row){
  document.querySelector('#report').classList.add('hidden');
